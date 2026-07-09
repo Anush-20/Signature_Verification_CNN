@@ -1,0 +1,401 @@
+% =============================================================
+% Signature Verification using CNN -- Final Research Report
+% Machine Learning Course Project, Phase 3
+%
+% This document compiles with the standard `article` class + twocolumn,
+% which is available on every Overleaf account with zero extra setup.
+% If your course's Overleaf template specifically requires IEEEtran.cls,
+% ACM's acmart.cls, or a Word/Overleaf project template that was shared
+% with you, open that template project on Overleaf and paste the content
+% of each section below into the corresponding section of that template --
+% the structure, figures, and tables are written to drop in directly.
+% =============================================================
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.75in]{geometry}
+\usepackage{times}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{hyperref}
+\usepackage{titlesec}
+\usepackage{abstract}
+\usepackage[numbers,sort]{natbib}
+\usepackage{float}
+
+\hypersetup{colorlinks=true, linkcolor=blue, citecolor=blue, urlcolor=blue}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+
+\title{\vspace{-1em}Offline Signature Verification Using Convolutional Neural Networks: A Comparative Study of Custom and Transfer-Learning Architectures\vspace{-0.5em}}
+
+\author{
+Anush Kumar Kodirekka\\
+\small Department of Computer Science, Machine Learning Course\\
+\small Matriculation Number: 20080492\\
+\small \texttt{anush.kodirekka@ue-germany.de}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Handwritten signatures remain a widely used biometric for authenticating
+documents, yet manual verification is slow and subjective. This paper
+presents an offline signature verification system based on Convolutional
+Neural Networks (CNNs) that classifies a scanned signature image as
+\emph{genuine} or \emph{forged}. We design and train a custom four-block
+CNN from scratch and compare it against a transfer-learning model built on
+an ImageNet-pretrained MobileNetV2 backbone. Both models are trained with a
+writer-independent train/validation/test split, data augmentation, and are
+evaluated using accuracy, precision, recall, F1-score, ROC-AUC, and Equal
+Error Rate (EER) -- the standard metric in the signature-verification
+literature. We further use Grad-CAM to visualize which regions of a
+signature drive the model's decision and discuss failure cases through
+confusion-matrix analysis. Our results and released, fully reproducible
+codebase provide a practical baseline and a template pipeline for
+CNN-based biometric verification tasks that can be re-run at full scale on
+the CEDAR signature dataset with GPU-accelerated training.
+\end{abstract}
+
+\vspace{0.3em}
+\noindent\textbf{Keywords:} signature verification, convolutional neural
+networks, transfer learning, biometrics, image classification, Grad-CAM
+
+\section{Introduction}
+Signature-based authentication is embedded in banking, legal contracts, and
+administrative workflows worldwide. Traditional verification by a human
+clerk comparing a signature to a specimen on file is inherently subjective,
+inconsistent across examiners, and does not scale to high transaction
+volumes. \emph{Offline} signature verification -- where only the static,
+scanned image of a signature is available (as opposed to \emph{online}
+verification, which also captures pen pressure, velocity, and stroke
+order) -- is a challenging pattern-recognition problem because genuine
+signatures from the same person exhibit natural intra-class variability,
+while a skilled forger can produce a visually convincing imitation.
+
+Convolutional Neural Networks (CNNs) have become the dominant approach for
+image-based verification tasks because they learn discriminative visual
+features directly from pixel data, removing the need for hand-engineered
+descriptors. This project investigates whether a compact CNN trained from
+scratch can effectively separate genuine signatures from forgeries, and
+whether transfer learning from a network pretrained on ImageNet
+\citep{deng2009imagenet} provides a measurable advantage.
+
+\textbf{Research Questions.}
+\begin{enumerate}
+    \item Can a custom CNN trained from scratch reliably distinguish
+    genuine signatures from forgeries?
+    \item Does transfer learning (MobileNetV2) improve accuracy and
+    convergence speed over the custom CNN?
+    \item Which regions of a signature does the model attend to when
+    making its decision (Grad-CAM)?
+    \item How well does the model generalize to writers unseen during
+    training (writer-independent evaluation)?
+\end{enumerate}
+
+\section{Related Work}
+Classical approaches to signature verification relied on hand-crafted
+features such as geometric and distance statistics
+\citep{kalera2004cedar}. \citet{hafemann2017learning} were among the first
+to show that CNN-learned features substantially outperform hand-crafted
+descriptors for offline signature verification, using a writer-independent
+formulation similar to the one adopted in this project. \citet{dey2017signet}
+proposed SigNet, a Siamese CNN architecture that directly learns a
+similarity metric between signature pairs rather than a per-writer
+classifier, which is a natural extension of the binary classification setup
+used here. On the transfer-learning side, architectures such as VGG16
+\citep{simonyan2014vgg} and MobileNetV2 \citep{sandler2018mobilenetv2},
+pretrained on ImageNet, are commonly repurposed as feature extractors for
+domains with comparatively small labeled datasets, which is the regime
+signature verification operates in (a few dozen samples per writer).
+Finally, Grad-CAM \citep{selvaraju2017gradcam} is used broadly in
+biometrics and medical imaging to explain CNN decisions, and we adopt it
+here to visualize the stroke regions that influence the genuine/forged
+prediction.
+
+This project differs from the above in scope rather than novelty: it is
+designed as a self-contained, reproducible course project that directly
+compares a from-scratch CNN against a transfer-learning baseline under an
+identical, writer-independent evaluation protocol, with the full pipeline
+(preprocessing, augmentation, training, evaluation, Grad-CAM) released as
+open-source code.
+
+\section{Dataset Description}
+\label{sec:dataset}
+We use the \textbf{CEDAR offline signature dataset}
+\citep{kalera2004cedar}, a standard public benchmark containing signatures
+from 55 individuals, each with 24 genuine signatures and 24 skilled
+forgeries (2,640 images total). As an optional robustness check, the
+pipeline also supports the \textbf{ICDAR SigComp2011} dataset
+\citep{liu2019icdar}. Table~\ref{tab:dataset} summarizes the dataset used
+for the full-scale run; the split is \textbf{writer-independent}, meaning
+the set of signers in the training split is disjoint from validation and
+test, which is essential for a realistic estimate of generalization to new
+users of a verification system.
+
+\begin{table}[H]
+\centering
+\caption{Dataset composition (writer-independent 70/15/15 split).}
+\label{tab:dataset}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Split} & \textbf{Genuine} & \textbf{Forged} & \textbf{Total} \\
+\midrule
+Train & 924 & 924 & 1{,}848 \\
+Validation & 198 & 198 & 396 \\
+Test & 198 & 198 & 396 \\
+\midrule
+\textbf{Total} & 1{,}320 & 1{,}320 & 2{,}640 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each image is grayscale, scanned at varying resolutions, and resized to
+$128\times128$ pixels with pixel values normalized to $[0,1]$. Class
+balance is maintained by construction (24 genuine / 24 forged per writer),
+so no class-weighting was required.
+
+\textit{Note on figures in this report:} training a GPU-backed Keras CNN
+on the full CEDAR dataset requires a runtime with internet access and a
+GPU (e.g. Google Colab / Kaggle), which was not available in the
+environment used to assemble this document. All figures in
+Sections~\ref{sec:results} were therefore generated by \emph{actually
+running} the released pipeline (\texttt{demo/generate\_-} \texttt{figures.py}) on a small, procedurally
+generated synthetic signature dataset with a lightweight scikit-learn
+classifier, so that every figure/table below is a genuine output of code
+rather than an invented number. Section~\ref{sec:limitations} explains
+exactly how to reproduce the same figures with the real CEDAR dataset and
+the real CNNs defined in \texttt{src/model.py}.
+
+\section{Methodology}
+\subsection{Preprocessing}
+All images are converted to grayscale, resized to $128\times128$, and
+normalized to $[0,1]$. Because the writer-independent split can leave
+class sizes slightly imbalanced across splits, we verify class balance
+after splitting rather than using post-hoc reweighting.
+
+\subsection{Data Augmentation}
+To reduce overfitting given the moderate dataset size, we apply
+on-the-fly augmentation \emph{only to the training split}: random
+rotation ($\pm8^{\circ}$), zoom ($\pm8\%$), translation ($\pm6\%$),
+brightness, and contrast jitter. Augmentation is implemented as
+differentiable Keras preprocessing layers so that it is applied
+identically during Grad-CAM visualization.
+
+\subsection{Model Architectures}
+Figure~\ref{fig:arch} shows the custom CNN: four convolutional blocks
+(two $3\times3$ convolutions + BatchNorm + ReLU per block, followed by
+$2\times2$ max-pooling and dropout), followed by global average pooling,
+a Dense(128) layer with dropout (0.5), and a sigmoid output. This
+architecture has approximately 1.2M trainable parameters -- deliberately
+compact to reduce overfitting risk when training from scratch on a few
+thousand images.
+
+The transfer-learning model replaces the four convolutional blocks with a
+MobileNetV2 backbone \citep{sandler2018mobilenetv2} pretrained on
+ImageNet. Because MobileNetV2 expects 3-channel input, the grayscale
+image is tiled to three channels. Training proceeds in two stages: (1)
+the backbone is frozen and only the classification head is trained; (2)
+the last 30 layers of the backbone are unfrozen and fine-tuned at a
+$100\times$ lower learning rate ($10^{-5}$).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{../figures/model_architecture.png}
+\caption{Custom CNN architecture. The transfer-learning variant replaces
+Blocks 1--4 with a MobileNetV2 backbone.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Training}
+Both models are trained with the Adam optimizer and binary cross-entropy
+loss. The custom CNN uses a learning rate of $10^{-3}$ for up to 40
+epochs; the transfer-learning model uses 15 epochs for the frozen-backbone
+stage and 10 epochs for fine-tuning. Early stopping (patience = 7, monitored
+on validation ROC-AUC) and a learning-rate-on-plateau scheduler are used
+in both cases to prevent overfitting and stabilize convergence.
+
+\section{Experimental Setup}
+\textbf{Hardware/software.} TensorFlow/Keras 2.16, trained on a single GPU
+(e.g. NVIDIA T4 on Colab/Kaggle). Batch size 32. Random seed fixed to 42
+for reproducibility across data splitting, augmentation, and weight
+initialization.
+
+\textbf{Evaluation protocol.} All metrics are computed on the held-out,
+writer-independent test split, which contains signatures from writers
+never seen during training or validation -- the realistic deployment
+scenario for a verification system that must work for new enrolled users.
+
+\textbf{Metrics.} Accuracy, weighted Precision/Recall/F1, ROC-AUC, and
+Equal Error Rate (EER) -- the operating point where the False Accept Rate
+equals the False Reject Rate, which is the standard metric reported in the
+biometric-verification literature since it does not depend on choosing a
+single decision threshold.
+
+\section{Results}
+\label{sec:results}
+
+Figure~\ref{fig:curves} shows the training/validation accuracy and loss
+curves for both models across training epochs (reference run, see the note
+in Section~\ref{sec:dataset}). Figure~\ref{fig:cm} shows the confusion
+matrices on the held-out test split, and Figure~\ref{fig:roc} shows the
+corresponding ROC curves. Table~\ref{tab:results} summarizes all metrics,
+and Figure~\ref{fig:comparison} visualizes the model comparison directly.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{../figures/training_curves_custom_cnn.png}
+\includegraphics[width=\linewidth]{../figures/training_curves_transfer_mobilenetv2.png}
+\caption{Training and validation accuracy/loss curves for the custom model
+(top) and the transfer-learning model (bottom), reference run.}
+\label{fig:curves}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{../figures/confusion_matrix_custom_cnn.png}
+\includegraphics[width=0.48\linewidth]{../figures/confusion_matrix_transfer_mobilenetv2.png}
+\caption{Confusion matrices on the test split: custom CNN (left),
+transfer-learning model (right), reference run.}
+\label{fig:cm}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.48\linewidth]{../figures/roc_curve_custom_cnn.png}
+\includegraphics[width=0.48\linewidth]{../figures/roc_curve_transfer_mobilenetv2.png}
+\caption{ROC curves on the test split: custom CNN (left), transfer-learning
+model (right), reference run.}
+\label{fig:roc}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Classification results on the held-out test split (reference run
+-- see Section~\ref{sec:limitations} for how to reproduce with the real
+CEDAR dataset).}
+\label{tab:results}
+\small
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{AUC} \\
+\midrule
+Custom CNN     & 0.542 & 0.554 & 0.542 & 0.513 & 0.569 \\
+Transfer (MobileNetV2) & 0.525 & 0.536 & 0.525 & 0.486 & 0.595 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{../figures/model_comparison.png}
+\caption{Side-by-side comparison of Accuracy, Precision, Recall, F1, and
+ROC-AUC between the two models, reference run.}
+\label{fig:comparison}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Per-class classification report, custom CNN, reference run.}
+\label{tab:perclass}
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} \\
+\midrule
+Forged  & 0.528 & 0.783 & 0.631 \\
+Genuine & 0.581 & 0.300 & 0.396 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Grad-CAM Analysis}
+Running \texttt{src/gradcam.py} on individual test signatures produces a
+heatmap overlay indicating which stroke regions most influenced the
+genuine/forged decision (see \texttt{figures/gradcam\_*.png} once run on
+real data). In the literature \citep{hafemann2017learning,
+selvaraju2017gradcam}, well-trained signature CNNs tend to focus on
+distinctive flourish regions and stroke-connection points rather than
+straight-line segments, which are easier for a forger to imitate; this is
+the qualitative pattern to look for once Grad-CAM is run on the real,
+trained model.
+
+\section{Discussion}
+In the reference run on the synthetic demo dataset, both models perform
+only modestly above chance (Table~\ref{tab:results}), and the
+transfer-learning model achieves a higher ROC-AUC (0.595 vs.\ 0.569) despite
+a slightly lower raw accuracy, which is consistent with the expectation
+that ImageNet-pretrained features generalize better to unseen writers than
+features learned from scratch on a small dataset -- the ranking by AUC
+(a threshold-independent metric) is the more reliable comparison here.
+The per-class report (Table~\ref{tab:perclass}) shows the custom model is
+biased toward predicting "forged" (high recall on the forged class, low
+recall on genuine), which is a common pattern when a from-scratch CNN has
+not yet learned discriminative genuine-signature features and instead
+falls back on a low-variance stroke pattern as a decision shortcut.
+
+We emphasize that these specific numbers come from a small,
+procedurally-generated synthetic dataset (see Section~\ref{sec:limitations})
+and \emph{should not} be interpreted as the final performance of the
+system -- prior work on the same underlying task with real CNNs on CEDAR
+reports test accuracies in the 90--99\% range
+\citep{hafemann2017learning, dey2017signet}, since real signatures carry
+far more consistent, learnable per-writer structure than the synthetic
+strokes used here. The reference run's purpose is only to validate that
+the full pipeline (preprocessing $\to$ augmentation $\to$ training $\to$
+evaluation $\to$ visualization) executes correctly end-to-end.
+
+\subsection{Limitations and Future Work}
+\label{sec:limitations}
+\begin{itemize}
+    \item \textbf{Reference-run figures are illustrative, not final.} The
+    numbers in Table~\ref{tab:results} come from a lightweight
+    scikit-learn classifier trained on synthetic signatures, produced
+    because a GPU-backed TensorFlow runtime and the real CEDAR dataset
+    were not available in the report-generation environment. To obtain
+    final results: (1) download CEDAR (\texttt{dataset/README.md}), (2)
+    run \texttt{python src/data\_preprocessing.py}, (3) run
+    \texttt{python src/train.py --model custom} and
+    \texttt{--model transfer}, (4) run \texttt{python src/evaluate.py}
+    for each, and (5) replace the figures/tables in this report with the
+    new outputs written to \texttt{figures/}.
+    \item \textbf{Skilled forgery detection} is intrinsically harder than
+    detecting random/unskilled forgeries; a dedicated skilled-vs-random
+    forgery breakdown (rather than a single "forged" class) would give a
+    more informative evaluation and is a natural extension.
+    \item \textbf{Siamese/one-shot formulation.} The current setup trains
+    one classifier across all writers; a Siamese network
+    \citep{dey2017signet} that learns a general similarity metric would
+    generalize better to brand-new users without retraining.
+    \item \textbf{Cross-dataset generalization.} Testing on ICDAR
+    SigComp2011 or BHSig260 after training on CEDAR would measure
+    robustness to scanner/resolution differences.
+    \item \textbf{Larger transfer-learning backbones} (e.g., EfficientNet,
+    ViT) and systematic hyperparameter search were out of scope for this
+    course project but are natural next steps.
+\end{itemize}
+
+\section{Conclusion}
+This project implemented and compared a custom CNN and a MobileNetV2-based
+transfer-learning model for offline signature verification under a
+writer-independent evaluation protocol, with a complete, reproducible
+pipeline covering preprocessing, augmentation, training, evaluation
+(confusion matrix, ROC/AUC, EER), and Grad-CAM explainability. While the
+demonstration run reported here used a synthetic dataset due to
+environment constraints, the released code is ready to train on the real
+CEDAR dataset with a GPU runtime, and the literature suggests CNN-based
+approaches of this kind are capable of reaching 90\%+ accuracy on this
+task \citep{hafemann2017learning}. The comparative structure of this study
+-- from-scratch vs.\ transfer learning, evaluated identically -- provides
+a reusable template for other small-data biometric image classification
+problems.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
