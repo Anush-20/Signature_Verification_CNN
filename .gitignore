@@ -1,0 +1,30 @@
+# Dataset (don't upload actual signature images)
+dataset/raw/
+dataset/train/
+dataset/val/
+dataset/test/
+
+# Trained model weights (too large / regenerable)
+models/*.keras
+models/*.h5
+models/*.pt
+
+# Python cache files
+__pycache__/
+*.pyc
+*.pyo
+
+# LaTeX build artifacts (keep main.tex and main.pdf, ignore the junk LaTeX generates)
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/*.toc
+
+# OS junk files
+.DS_Store
+Thumbs.db
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
