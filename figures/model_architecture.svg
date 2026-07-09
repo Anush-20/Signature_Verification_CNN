@@ -1,0 +1,102 @@
+<svg viewBox="0 0 1300 420" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica,Arial,sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+  </defs>
+  <rect width="1300" height="420" fill="#ffffff"/>
+
+  <!-- Input -->
+  <g>
+    <rect x="20" y="150" width="90" height="120" rx="6" fill="#e8eef7" stroke="#33507a" stroke-width="1.5"/>
+    <text x="65" y="205" text-anchor="middle" font-size="12" fill="#222">Input</text>
+    <text x="65" y="222" text-anchor="middle" font-size="11" fill="#222">128x128x1</text>
+  </g>
+  <line x1="110" y1="210" x2="150" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Augmentation -->
+  <g>
+    <rect x="150" y="150" width="100" height="120" rx="6" fill="#fdf1e0" stroke="#a56b1c" stroke-width="1.5"/>
+    <text x="200" y="200" text-anchor="middle" font-size="11" fill="#222">Augmentation</text>
+    <text x="200" y="216" text-anchor="middle" font-size="10" fill="#222">rotate/zoom</text>
+    <text x="200" y="230" text-anchor="middle" font-size="10" fill="#222">translate</text>
+  </g>
+  <line x1="250" y1="210" x2="290" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Conv blocks x4 -->
+  <g>
+    <!-- Block 1 -->
+    <rect x="290" y="120" width="110" height="180" rx="6" fill="#e6f2ea" stroke="#1f6b3a" stroke-width="1.5"/>
+    <text x="345" y="145" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f6b3a">Block 1</text>
+    <text x="345" y="165" text-anchor="middle" font-size="10">Conv3x3(32)x2</text>
+    <text x="345" y="180" text-anchor="middle" font-size="10">BatchNorm+ReLU</text>
+    <text x="345" y="195" text-anchor="middle" font-size="10">MaxPool 2x2</text>
+    <text x="345" y="210" text-anchor="middle" font-size="10">Dropout 0.2</text>
+    <text x="345" y="230" text-anchor="middle" font-size="10" fill="#555">64x64x32</text>
+  </g>
+  <line x1="400" y1="210" x2="430" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <!-- Block 2 -->
+    <rect x="430" y="120" width="110" height="180" rx="6" fill="#e6f2ea" stroke="#1f6b3a" stroke-width="1.5"/>
+    <text x="485" y="145" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f6b3a">Block 2</text>
+    <text x="485" y="165" text-anchor="middle" font-size="10">Conv3x3(64)x2</text>
+    <text x="485" y="180" text-anchor="middle" font-size="10">BatchNorm+ReLU</text>
+    <text x="485" y="195" text-anchor="middle" font-size="10">MaxPool 2x2</text>
+    <text x="485" y="210" text-anchor="middle" font-size="10">Dropout 0.2</text>
+    <text x="485" y="230" text-anchor="middle" font-size="10" fill="#555">32x32x64</text>
+  </g>
+  <line x1="540" y1="210" x2="570" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <!-- Block 3 -->
+    <rect x="570" y="120" width="110" height="180" rx="6" fill="#e6f2ea" stroke="#1f6b3a" stroke-width="1.5"/>
+    <text x="625" y="145" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f6b3a">Block 3</text>
+    <text x="625" y="165" text-anchor="middle" font-size="10">Conv3x3(128)x2</text>
+    <text x="625" y="180" text-anchor="middle" font-size="10">BatchNorm+ReLU</text>
+    <text x="625" y="195" text-anchor="middle" font-size="10">MaxPool 2x2</text>
+    <text x="625" y="210" text-anchor="middle" font-size="10">Dropout 0.2</text>
+    <text x="625" y="230" text-anchor="middle" font-size="10" fill="#555">16x16x128</text>
+  </g>
+  <line x1="680" y1="210" x2="710" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <g>
+    <!-- Block 4 -->
+    <rect x="710" y="120" width="110" height="180" rx="6" fill="#e6f2ea" stroke="#1f6b3a" stroke-width="1.5"/>
+    <text x="765" y="145" text-anchor="middle" font-size="11" font-weight="bold" fill="#1f6b3a">Block 4</text>
+    <text x="765" y="165" text-anchor="middle" font-size="10">Conv3x3(256)x2</text>
+    <text x="765" y="180" text-anchor="middle" font-size="10">BatchNorm+ReLU</text>
+    <text x="765" y="195" text-anchor="middle" font-size="10">MaxPool 2x2</text>
+    <text x="765" y="210" text-anchor="middle" font-size="10">Dropout 0.2</text>
+    <text x="765" y="230" text-anchor="middle" font-size="10" fill="#555">8x8x256</text>
+  </g>
+  <line x1="820" y1="210" x2="850" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- GAP -->
+  <g>
+    <rect x="850" y="150" width="90" height="120" rx="6" fill="#eee6f7" stroke="#5a2f8f" stroke-width="1.5"/>
+    <text x="895" y="205" text-anchor="middle" font-size="10" fill="#222">Global Avg</text>
+    <text x="895" y="219" text-anchor="middle" font-size="10" fill="#222">Pooling</text>
+  </g>
+  <line x1="940" y1="210" x2="980" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Dense -->
+  <g>
+    <rect x="980" y="150" width="110" height="120" rx="6" fill="#fbe6ea" stroke="#933" stroke-width="1.5"/>
+    <text x="1035" y="200" text-anchor="middle" font-size="10" fill="#222">Dense(128)</text>
+    <text x="1035" y="215" text-anchor="middle" font-size="10" fill="#222">ReLU</text>
+    <text x="1035" y="230" text-anchor="middle" font-size="10" fill="#222">Dropout 0.5</text>
+  </g>
+  <line x1="1090" y1="210" x2="1130" y2="210" stroke="#333" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Output -->
+  <g>
+    <rect x="1130" y="160" width="140" height="100" rx="6" fill="#e8eef7" stroke="#33507a" stroke-width="1.5"/>
+    <text x="1200" y="200" text-anchor="middle" font-size="11" fill="#222">Dense(1)</text>
+    <text x="1200" y="216" text-anchor="middle" font-size="11" fill="#222">Sigmoid</text>
+    <text x="1200" y="235" text-anchor="middle" font-size="10" fill="#555">Genuine / Forged</text>
+  </g>
+
+  <text x="650" y="40" text-anchor="middle" font-size="18" font-weight="bold" fill="#111">Custom CNN Architecture — Signature Verification</text>
+  <text x="650" y="380" text-anchor="middle" font-size="11" fill="#555">Transfer-learning variant replaces Blocks 1-4 with a frozen/fine-tuned MobileNetV2 backbone (ImageNet weights) fed a tiled 3-channel input.</text>
+</svg>
